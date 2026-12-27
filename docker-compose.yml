@@ -1,0 +1,48 @@
+name: provant
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: provant
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-provant}
+      POSTGRES_DB: provant
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U provant -d provant"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  provant:
+    build: .
+    image: ${PROVANT_IMAGE:-ghcr.io/splox-hq/provant:local}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # The provider key files are mounted read-only; when they are readable by root only on the
+    # host, set PROVANT_UID=0.
+    user: "${PROVANT_UID:-65532}"
+    ports:
+      - "${PROVANT_BIND:-127.0.0.1}:${PROVANT_PORT:-8096}:8096"
+    environment:
+      PROVANT_DB: postgres://provant:${POSTGRES_PASSWORD:-provant}@postgres:5432/provant?sslmode=disable
+      PROVANT_ADMIN_TOKEN: ${PROVANT_ADMIN_TOKEN:?run scripts/init-env.sh first (it writes .env)}
+      # The app key the configs name as "env:PROVANT_APP_KEY".
+      PROVANT_APP_KEY: ${PROVANT_APP_KEY:?run scripts/init-env.sh first (it writes .env)}
+      PROVANT_STATE_SECRET: ${PROVANT_STATE_SECRET:?run scripts/init-env.sh first (it writes .env)}
+      PROVANT_WEBHOOK_SECRET: ${PROVANT_WEBHOOK_SECRET:-}
+    volumes:
+      - ${PROVANT_CONFIG_FILE:-./provant.json}:/etc/provant/provant.json:ro
+      - ${ANTHROPIC_KEY_FILE:-./secrets/anthropic.key}:/run/secrets/anthropic.key:ro
+      - ${OPENROUTER_KEY_FILE:-./secrets/openrouter.key}:/run/secrets/openrouter.key:ro
+    restart: unless-stopped
+    # On SIGTERM provant drains: it lets the requests in flight finish for up to
+    # PROVANT_SHUTDOWN_TIMEOUT_S (120 s by default), then commits the ledger and stops. Give it
+    # longer than that before SIGKILL.
+    stop_grace_period: 130s
+
+volumes:
+  pgdata:

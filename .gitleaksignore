@@ -1,0 +1,4 @@
+# gitleaks findings that are test vectors, not secrets (file:rule:line). When an edit moves one of
+# these lines, change its number.
+# The AWS SigV4 test suite (access key AKIDEXAMPLE): the example signature of a request.
+internal/cloudauth/testdata/aws4/post-sts-header-before.authz:generic-api-key:1

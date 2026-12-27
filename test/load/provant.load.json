@@ -1,0 +1,263 @@
+{
+  "listen": "127.0.0.1:8100",
+  "secrets": {
+    "mock": "MOCK_KEY_FILE"
+  },
+  "virtual_key_route_key": "sk-app-load",
+  "classifiers": {
+    "router": {
+      "url": "MOCK_URL/v1",
+      "key": "mock",
+      "model": "classifier-model",
+      "instructions": "You route a user's message to the best model family.",
+      "descriptions": {
+        "code": "programming",
+        "chat": "small talk"
+      }
+    }
+  },
+  "webhooks": {
+    "url": "HOOK_URL",
+    "secret_file": "HOOK_SECRET_FILE",
+    "usage_recorded": false,
+    "balance_low": 5
+  },
+  "config": {
+    "version": 1,
+    "providers": {
+      "mockoai": {
+        "module": "chat/none/never",
+        "url": "MOCK_URL/v1",
+        "key": "mock"
+      },
+      "mockanth": {
+        "module": "anthropic/anthropic",
+        "url": "MOCK_URL",
+        "key": "mock"
+      }
+    },
+    "models": {
+      "big": {
+        "capabilities": {
+          "tools": true,
+          "vision": true,
+          "reasoning": true,
+          "context": 1000000,
+          "max_output": 64000
+        },
+        "efforts": {
+          "low": "low",
+          "medium": "medium",
+          "high": "high"
+        },
+        "price": {
+          "in": 3,
+          "out": 15,
+          "cache_read": 0.3,
+          "cache_write": 3.75
+        }
+      },
+      "small": {
+        "capabilities": {
+          "tools": true,
+          "vision": true,
+          "reasoning": true,
+          "context": 1000000,
+          "max_output": 64000
+        },
+        "efforts": {
+          "low": "low",
+          "medium": "medium",
+          "high": "high"
+        },
+        "price": {
+          "in": 0.1,
+          "out": 0.4,
+          "cache_read": 0.01,
+          "cache_write": 0.1
+        }
+      }
+    },
+    "deployments": [
+      {
+        "model": "big",
+        "provider": "mockanth",
+        "name": "claude-big",
+        "issuer": "anthropic"
+      },
+      {
+        "model": "small",
+        "provider": "mockoai",
+        "name": "gpt-small",
+        "issuer": "openai"
+      },
+      {
+        "model": "small",
+        "provider": "mockoai",
+        "name": "fail-small",
+        "issuer": "openai"
+      }
+    ],
+    "routes": {
+      "default": {
+        "strategy": {
+          "first": [
+            {
+              "guard": {
+                "budget": {
+                  "scope": "user",
+                  "limit": "5h",
+                  "used_at_least": 0.8
+                }
+              },
+              "then": {
+                "deployment": "mockoai/gpt-small"
+              }
+            },
+            {
+              "deployment": "mockanth/claude-big"
+            }
+          ]
+        },
+        "on": [
+          "overloaded",
+          "server_error",
+          "timeout"
+        ]
+      },
+      "cheap": {
+        "strategy": {
+          "deployment": "mockoai/gpt-small"
+        },
+        "on": [
+          "overloaded"
+        ]
+      },
+      "fallback": {
+        "strategy": {
+          "fallback": [
+            {
+              "deployment": "mockoai/fail-small"
+            },
+            {
+              "deployment": "mockanth/claude-big"
+            }
+          ]
+        },
+        "on": [
+          "overloaded",
+          "server_error",
+          "timeout"
+        ]
+      },
+      "smart": {
+        "stick": "turn",
+        "strategy": {
+          "decision_model": "router",
+          "choices": {
+            "code": {
+              "deployment": "mockanth/claude-big"
+            },
+            "chat": {
+              "deployment": "mockoai/gpt-small"
+            }
+          },
+          "otherwise": [
+            {
+              "deployment": "mockoai/gpt-small"
+            }
+          ]
+        },
+        "on": [
+          "overloaded"
+        ]
+      }
+    },
+    "health": {
+      "allowed_fails": 3,
+      "cooldown_seconds": 60
+    },
+    "keys": {
+      "sk-app-load": {
+        "routes": [
+          "default",
+          "cheap",
+          "fallback",
+          "smart"
+        ]
+      }
+    }
+  },
+  "billing": {
+    "unit": {
+      "credits": {
+        "num": 1,
+        "den": 100
+      }
+    },
+    "plans": {
+      "load": {
+        "limits": [
+          {
+            "name": "30d",
+            "window": {
+              "rolling_days": 30
+            },
+            "amount": 100000000
+          }
+        ]
+      },
+      "free": {
+        "limits": [
+          {
+            "name": "month",
+            "window": "calendar_month",
+            "amount": 20
+          }
+        ]
+      },
+      "pro": {
+        "limits": [
+          {
+            "name": "5h",
+            "window": {
+              "rolling_hours": 5
+            },
+            "amount": 40
+          },
+          {
+            "name": "7d",
+            "window": {
+              "rolling_days": 7
+            },
+            "amount": 400
+          }
+        ]
+      },
+      "team": {
+        "limits": [
+          {
+            "name": "7d",
+            "window": {
+              "rolling_days": 7
+            },
+            "amount": 1000
+          }
+        ]
+      },
+      "prepaid": {
+        "prepaid": true
+      }
+    },
+    "prices": {
+      "markup_percent": 20
+    }
+  },
+  "secret": "load-state-secret-not-a-real-one",
+  "limits": {
+    "max_streams": 5000,
+    "max_streams_per_user": 50,
+    "admin_rps": 1000,
+    "admin_burst": 2000
+  }
+}

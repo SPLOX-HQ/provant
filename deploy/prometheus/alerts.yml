@@ -1,0 +1,87 @@
+# Prometheus alert rules for provant (docs/OPERATIONS.md, "Monitoring"). The thresholds are a
+# starting point: tune them to the traffic. Every expression reads metrics the gateway exports.
+groups:
+  - name: provant
+    rules:
+      - alert: ProvantHigh5xxRate
+        expr: |
+          sum(rate(provant_requests_total{status=~"5.."}[5m]))
+            / clamp_min(sum(rate(provant_requests_total[5m])), 1e-9) > 0.02
+        for: 5m
+        labels: {severity: page}
+        annotations:
+          summary: "provant answers more than 2% of chat requests with 5xx"
+          description: "5xx share {{ $value | humanizePercentage }} over 5 minutes. Check upstream errors (provant_upstream_errors_total), /readyz and the gateway's ERROR log lines."
+
+      - alert: ProvantUpstreamErrorRate
+        expr: |
+          sum by (deployment) (rate(provant_upstream_errors_total[5m]))
+            / clamp_min(sum by (deployment) (rate(provant_upstream_latency_seconds_count[5m])), 1e-9) > 0.10
+        for: 10m
+        labels: {severity: warn}
+        annotations:
+          summary: "deployment {{ $labels.deployment }}: more than 10% of attempts fail"
+          description: "The routes fall back while it fails; a provider outage or a revoked key looks like this. Classes: provant_upstream_errors_total{deployment=\"{{ $labels.deployment }}\"}."
+
+      - alert: ProvantWebhookDead
+        expr: max(provant_webhook_outbox_dead) > 0
+        labels: {severity: warn}
+        annotations:
+          summary: "{{ $value }} webhook events are dead"
+          description: "These events were not delivered within PROVANT_WEBHOOK_MAX_AGE_H hours (default 72) of failed attempts. List them with GET /v1/admin/webhooks/dead (list_dead_webhooks) and send one again with POST /v1/admin/webhooks/dead/{id}/retry once the receiver answers 2xx."
+
+      - alert: ProvantWebhookBacklog
+        expr: max(provant_webhook_outbox_oldest_age_seconds) > 600
+        for: 5m
+        labels: {severity: warn}
+        annotations:
+          summary: "the oldest undelivered webhook event is {{ $value }} s old"
+          description: "The receiver is down, slow or answers non-2xx; events wait in the outbox (provant_webhook_outbox_pending) and are retried with backoff until delivered or PROVANT_WEBHOOK_MAX_AGE_H old."
+
+      - alert: ProvantPlanUnknownUsers
+        expr: max(provant_plan_unknown_users) > 0
+        for: 10m
+        labels: {severity: warn}
+        annotations:
+          summary: "{{ $value }} users are on a plan this replica's config file lacks"
+          description: "They are refused with 403 plan_unknown. Add the plan to this replica's file and reload, or move the users to another plan. GET /v1/admin/billing/status lists them."
+
+      - alert: ProvantBillingRevisionRefused
+        expr: max(provant_billing_revision_refused) > 0
+        for: 5m
+        labels: {severity: page}
+        annotations:
+          summary: "a replica refused the latest users and accounts in the database and still serves with the previous ones"
+          description: "See the replica's ERROR log and GET /v1/admin/billing/status (refused_revision)."
+
+      - alert: ProvantP99Overhead
+        expr: |
+          histogram_quantile(0.99, sum by (le) (rate(provant_gateway_overhead_seconds_bucket[5m]))) > 0.05
+        for: 10m
+        labels: {severity: warn}
+        annotations:
+          summary: "provant p99 gateway overhead above 50 ms"
+          description: "p99 {{ $value | humanizeDuration }} (total minus upstream time). Look at provant_ledger_tx_seconds, provant_core_call_seconds and go_sql_wait_duration_seconds_total (DB pool exhausted?)."
+
+      - alert: ProvantNotReady
+        expr: up{job="provant"} == 0
+        for: 2m
+        labels: {severity: page}
+        annotations:
+          summary: "provant target {{ $labels.instance }} is down"
+          description: "Prometheus cannot scrape it. /healthz tells whether the process lives, /readyz whether the database answers, the configuration is loaded and the core answers."
+
+      - alert: ProvantLedgerConflicts
+        expr: sum(rate(provant_ledger_tx_conflicts_total[5m])) > 5
+        for: 10m
+        labels: {severity: info}
+        annotations:
+          summary: "ledger transactions are retried often ({{ $value }}/s)"
+          description: "Deadlocks or serialization failures between replicas; each is retried. Persistent: one owner's counters are very hot."
+
+      - alert: ProvantUnbilled
+        expr: sum by (reason) (increase(provant_unbilled_total[10m])) > 0
+        labels: {severity: page}
+        annotations:
+          summary: "answers were sent and not charged ({{ $labels.reason }})"
+          description: "charge_failed: the charge did not commit after the content was sent (the stream ended with the charge_failed error event); charge_refused: the charge was refused. Each has one ERROR line \"stream not billed\" with its request id, after the ERROR line that tells why. An estimated charge is not counted here: see provant_estimated_charges_total."

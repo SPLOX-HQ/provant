@@ -1,0 +1,34 @@
+# provant with a fake OpenAI/Anthropic upstream: no provider account needed. The gateway and its
+# Postgres are those of docker-compose.yml; the config is provant.mock.json, whose providers point
+# at the mock, and no provider key file is mounted.
+#   ./scripts/init-env.sh                                  # .env with random secrets (prints none)
+#   docker compose -f docker-compose.mock.yml up -d --build
+name: provant
+
+services:
+  postgres:
+    extends:
+      file: docker-compose.yml
+      service: postgres
+
+  mock:
+    build: .
+    image: ${PROVANT_IMAGE:-ghcr.io/splox-hq/provant:local}
+    entrypoint: ["/usr/local/bin/mockupstream"]
+    environment:
+      MOCK_LISTEN: ":9100"
+
+  provant:
+    extends:
+      file: docker-compose.yml
+      service: provant
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mock:
+        condition: service_started
+    volumes: !override
+      - ./provant.mock.json:/etc/provant/provant.json:ro
+
+volumes:
+  pgdata:

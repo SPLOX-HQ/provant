@@ -1,0 +1,55 @@
+{
+  "secret": "providers-state-secret",
+  "secrets": {"studio": "STUDIO_FILE", "sa": "SA_FILE", "azk": "AZ_FILE", "aws": "AWS_FILE"},
+  "virtual_key_route_key": "sk-app-prov",
+  "cloud": {
+    "vg": {"base_url": "CAPTURE_URL", "token_url": "OAUTH_URL/token"},
+    "vc": {"base_url": "CAPTURE_URL", "token_url": "OAUTH_URL/token"},
+    "bi": {"region": "us-east-1"},
+    "bc": {"region": "us-west-2"}
+  },
+  "config": {
+    "version": 1,
+    "providers": {
+      "studio": {"module": "gemini/ai_studio", "url": "CAPTURE_URL/v1beta", "key": "studio"},
+      "inter": {"module": "gemini_interactions", "url": "CAPTURE_URL/v1beta", "key": "studio"},
+      "vg": {"module": "gemini/vertex", "project": "p1", "region": "us-central1", "key": "sa"},
+      "vc": {"module": "anthropic/vertex", "project": "p1", "region": "us-east5", "key": "sa"},
+      "az": {"module": "responses/azure", "url": "CAPTURE_URL/openai/v1", "key": "azk"},
+      "fd": {"module": "anthropic/foundry", "url": "CAPTURE_URL/anthropic", "key": "azk"},
+      "bi": {"module": "anthropic/bedrock_invoke", "url": "CAPTURE_URL", "key": "aws"},
+      "bc": {"module": "bedrock_converse", "url": "CAPTURE_URL", "key": "aws"}
+    },
+    "models": {
+      "m": {"capabilities": {"tools": true, "vision": true, "reasoning": true, "context": 100000, "max_output": 4000},
+            "efforts": {"low": "low", "medium": "medium", "high": "high"},
+            "price": {"in": 1, "out": 2, "cache_read": 0.1, "cache_write": 1}},
+      "n": {"capabilities": {"tools": true, "vision": true, "reasoning": false, "context": 100000, "max_output": 4000},
+            "efforts": {"none": "none"},
+            "price": {"in": 1, "out": 2, "cache_read": 0.1, "cache_write": 1}}
+    },
+    "deployments": [
+      {"model": "m", "provider": "studio", "name": "model-x", "issuer": "studio"},
+      {"model": "m", "provider": "inter", "name": "model-x", "issuer": "studio"},
+      {"model": "m", "provider": "vg", "name": "gemini-x", "issuer": "google"},
+      {"model": "m", "provider": "vc", "name": "claude-x", "issuer": "anthropic"},
+      {"model": "m", "provider": "az", "name": "gpt-x", "issuer": "openai"},
+      {"model": "m", "provider": "fd", "name": "claude-f", "issuer": "anthropic"},
+      {"model": "m", "provider": "bi", "name": "anthropic.claude-x-v1:0", "issuer": "anthropic"},
+      {"model": "n", "provider": "bc", "name": "amazon.nova-x-v1:0", "issuer": "amazon"}
+    ],
+    "routes": {
+      "studio": {"strategy": {"deployment": "studio/model-x"}},
+      "inter": {"strategy": {"deployment": "inter/model-x"}},
+      "vg": {"strategy": {"deployment": "vg/gemini-x"}},
+      "vc": {"strategy": {"deployment": "vc/claude-x"}},
+      "az": {"strategy": {"deployment": "az/gpt-x"}},
+      "fd": {"strategy": {"deployment": "fd/claude-f"}},
+      "bi": {"strategy": {"deployment": "bi/anthropic.claude-x-v1:0"}},
+      "bc": {"strategy": {"deployment": "bc/amazon.nova-x-v1:0"}}
+    },
+    "health": {"allowed_fails": 3, "cooldown_seconds": 60},
+    "keys": {"sk-app-prov": {"routes": ["studio", "inter", "vg", "vc", "az", "fd", "bi", "bc"]}}
+  },
+  "billing": {"unit": "usd", "plans": {"free": {"limits": []}}, "users": {"u1": {"plan": "free"}}, "prices": {"markup_percent": 0}}
+}

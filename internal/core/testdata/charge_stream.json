@@ -1,0 +1,257 @@
+{
+ "_comment": "A streamed answer's charge (charge_h with \"stream\"), captured from the gateway under load against the mock upstream (test/load); used by TestRSSFlat. Before the Spec.chars toUTF8 fix (a build patch, in the core itself since 701a9e04b) every such charge leaked the stream's text.",
+ "load": {
+  "config": {
+   "version": 1,
+   "providers": {
+    "mockoai": {
+     "module": "chat/none/never",
+     "url": "http://127.0.0.1:8101/v1",
+     "key": "mock"
+    },
+    "mockanth": {
+     "module": "anthropic/anthropic",
+     "url": "http://127.0.0.1:8101",
+     "key": "mock"
+    }
+   },
+   "models": {
+    "big": {
+     "capabilities": {
+      "tools": true,
+      "vision": true,
+      "reasoning": true,
+      "context": 1000000,
+      "max_output": 64000
+     },
+     "efforts": {
+      "low": "low",
+      "medium": "medium",
+      "high": "high"
+     },
+     "price": {
+      "in": 3,
+      "out": 15,
+      "cache_read": 0.3,
+      "cache_write": 3.75
+     }
+    },
+    "small": {
+     "capabilities": {
+      "tools": true,
+      "vision": true,
+      "reasoning": true,
+      "context": 1000000,
+      "max_output": 64000
+     },
+     "efforts": {
+      "low": "low",
+      "medium": "medium",
+      "high": "high"
+     },
+     "price": {
+      "in": 0.1,
+      "out": 0.4,
+      "cache_read": 0.01,
+      "cache_write": 0.1
+     }
+    }
+   },
+   "deployments": [
+    {
+     "model": "big",
+     "provider": "mockanth",
+     "name": "claude-big",
+     "issuer": "anthropic"
+    },
+    {
+     "model": "small",
+     "provider": "mockoai",
+     "name": "gpt-small",
+     "issuer": "openai"
+    },
+    {
+     "model": "small",
+     "provider": "mockoai",
+     "name": "fail-small",
+     "issuer": "openai"
+    }
+   ],
+   "routes": {
+    "default": {
+     "strategy": {
+      "first": [
+       {
+        "guard": {
+         "budget": {
+          "scope": "user",
+          "limit": "5h",
+          "used_at_least": 0.8
+         }
+        },
+        "then": {
+         "deployment": "mockoai/gpt-small"
+        }
+       },
+       {
+        "deployment": "mockanth/claude-big"
+       }
+      ]
+     },
+     "on": [
+      "overloaded",
+      "server_error",
+      "timeout"
+     ]
+    },
+    "cheap": {
+     "strategy": {
+      "deployment": "mockoai/gpt-small"
+     },
+     "on": [
+      "overloaded"
+     ]
+    },
+    "fallback": {
+     "strategy": {
+      "fallback": [
+       {
+        "deployment": "mockoai/fail-small"
+       },
+       {
+        "deployment": "mockanth/claude-big"
+       }
+      ]
+     },
+     "on": [
+      "overloaded",
+      "server_error",
+      "timeout"
+     ]
+    },
+    "smart": {
+     "stick": "turn",
+     "strategy": {
+      "decision_model": "router",
+      "choices": {
+       "code": {
+        "deployment": "mockanth/claude-big"
+       },
+       "chat": {
+        "deployment": "mockoai/gpt-small"
+       }
+      },
+      "otherwise": [
+       {
+        "deployment": "mockoai/gpt-small"
+       }
+      ]
+     },
+     "on": [
+      "overloaded"
+     ]
+    }
+   },
+   "health": {
+    "allowed_fails": 3,
+    "cooldown_seconds": 60
+   },
+   "keys": {
+    "sk-app-load": {
+     "routes": [
+      "default",
+      "cheap",
+      "fallback",
+      "smart"
+     ]
+    }
+   }
+  },
+  "billing": {
+   "accounts": {},
+   "keys": {},
+   "plans": {
+    "free": {
+     "limits": [
+      {
+       "amount": 20,
+       "name": "month",
+       "window": "calendar_month"
+      }
+     ]
+    },
+    "load": {
+     "limits": [
+      {
+       "amount": 100000000,
+       "name": "30d",
+       "window": {
+        "rolling_days": 30
+       }
+      }
+     ]
+    },
+    "prepaid": {
+     "prepaid": true
+    },
+    "pro": {
+     "limits": [
+      {
+       "amount": 40,
+       "name": "5h",
+       "window": {
+        "rolling_hours": 5
+       }
+      },
+      {
+       "amount": 400,
+       "name": "7d",
+       "window": {
+        "rolling_days": 7
+       }
+      }
+     ]
+    },
+    "team": {
+     "limits": [
+      {
+       "amount": 1000,
+       "name": "7d",
+       "window": {
+        "rolling_days": 7
+       }
+      }
+     ]
+    }
+   },
+   "prices": {
+    "markup_percent": 20
+   },
+   "unit": {
+    "credits": {
+     "den": 100,
+     "num": 1
+    }
+   },
+   "users": {
+    "u1": {
+     "anchor": 1797010902,
+     "plan": "load"
+    }
+   }
+  }
+ },
+ "charge": {
+  "deployment": "mockanth/claude-big",
+  "labels": [],
+  "request_id": "req_00593e5dcb3d656a2be60b4e",
+  "route": "default",
+  "stream": [
+   "event: message_start\ndata: {\"message\":{\"content\":[],\"id\":\"msg_mock\",\"model\":\"claude-big\",\"role\":\"assistant\",\"stop_reason\":null,\"stop_sequence\":null,\"type\":\"message\",\"usage\":{\"input_tokens\":1000,\"output_tokens\":1}},\"type\":\"message_start\"}\n\nevent: content_block_start\ndata: {\"content_block\":{\"text\":\"\",\"type\":\"text\"},\"index\":0,\"type\":\"content_block_start\"}\n\nevent: content_block_delta\ndata: {\"delta\":{\"text\":\"Hello from mo\",\"type\":\"text_delta\"},\"index\":0,\"type\":\"content_block_delta\"}\n\nevent: content_block_delta\ndata: {\"delta\":{\"text\":\"ck claude-big.\",\"type\":\"text_delta\"},\"index\":0,\"type\":\"content_block_delta\"}\n\nevent: content_block_stop\ndata: {\"index\":0,\"type\":\"content_block_stop\"}\n\nevent: message_delta\ndata: {\"delta\":{\"stop_reason\":\"end_turn\",\"stop_sequence\":null},\"type\":\"message_delta\",\"usage\":{\"output_tokens\":50}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
+  ],
+  "time": 1797010902,
+  "user": {
+   "id": "u1"
+  }
+ }
+}

@@ -1,0 +1,224 @@
+{
+  "listen": ":8096",
+  "secrets": {
+    "anth": "/run/secrets/anthropic.key",
+    "or": "/run/secrets/openrouter.key"
+  },
+  "virtual_key_route_key": "env:PROVANT_APP_KEY",
+  "default_user": "anonymous",
+  "health_cache_ms": 1000,
+  "webhooks": {
+    "url": "",
+    "usage_recorded": false,
+    "balance_low": 50
+  },
+  "config": {
+    "version": 1,
+    "providers": {
+      "anth": {
+        "module": "anthropic/anthropic",
+        "url": "https://api.anthropic.com",
+        "key": "anth"
+      },
+      "or": {
+        "module": "chat/reasoning_details/always",
+        "url": "https://openrouter.ai/api/v1",
+        "key": "or"
+      }
+    },
+    "models": {
+      "haiku": {
+        "capabilities": {
+          "tools": true,
+          "vision": true,
+          "reasoning": true,
+          "context": 200000,
+          "max_output": 64000
+        },
+        "efforts": {
+          "low": "low",
+          "medium": "medium",
+          "high": "high",
+          "max": "max"
+        },
+        "price": {
+          "in": 1,
+          "out": 5,
+          "cache_read": 0.1,
+          "cache_write": 1.25
+        },
+        "bytes_per_token": 4
+      },
+      "flash": {
+        "capabilities": {
+          "tools": true,
+          "vision": true,
+          "reasoning": true,
+          "context": 1000000,
+          "max_output": 64000
+        },
+        "efforts": {
+          "low": "low",
+          "medium": "medium",
+          "high": "high"
+        },
+        "price": {
+          "in": 0.3,
+          "out": 2.5,
+          "cache_read": 0.03,
+          "cache_write": 0.3
+        },
+        "bytes_per_token": {"num": 7, "den": 2}
+      }
+    },
+    "deployments": [
+      {
+        "model": "haiku",
+        "provider": "anth",
+        "name": "claude-haiku-5-5",
+        "issuer": "anthropic",
+        "account_bound": true
+      },
+      {
+        "model": "haiku",
+        "provider": "or",
+        "name": "anthropic/claude-haiku-5.5",
+        "issuer": "anthropic"
+      },
+      {
+        "model": "flash",
+        "provider": "or",
+        "name": "google/gemini-3.8-flash",
+        "issuer": "google"
+      }
+    ],
+    "routes": {
+      "default": {
+        "strategy": {
+          "first": [
+            {
+              "guard": {
+                "budget": {
+                  "scope": "user",
+                  "limit": "5h",
+                  "used_at_least": 0.8
+                }
+              },
+              "then": {
+                "deployment": "or/google/gemini-3.8-flash"
+              }
+            },
+            {
+              "guard": {
+                "not": {
+                  "budget": {
+                    "scope": "user",
+                    "limit": "5h",
+                    "reached": true
+                  }
+                }
+              },
+              "then": {
+                "fallback": [
+                  {
+                    "deployment": "anth/claude-haiku-5-5"
+                  },
+                  {
+                    "deployment": "or/anthropic/claude-haiku-5.5"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "on": [
+          "rate_limited",
+          "overloaded",
+          "server_error",
+          "timeout"
+        ]
+      },
+      "cheap": {
+        "strategy": {
+          "deployment": "or/google/gemini-3.8-flash"
+        },
+        "on": [
+          "rate_limited",
+          "overloaded",
+          "server_error",
+          "timeout"
+        ]
+      }
+    },
+    "health": {
+      "allowed_fails": 3,
+      "cooldown_seconds": 60
+    },
+    "keys": {
+      "env:PROVANT_APP_KEY": {
+        "routes": [
+          "default",
+          "cheap"
+        ]
+      }
+    }
+  },
+  "billing": {
+    "unit": {
+      "credits": {
+        "num": 1,
+        "den": 100
+      }
+    },
+    "plans": {
+      "free": {
+        "limits": [
+          {
+            "name": "month",
+            "window": "calendar_month",
+            "amount": 100
+          }
+        ],
+        "rpm": 20,
+        "routes": [
+          "default",
+          "cheap"
+        ]
+      },
+      "pro": {
+        "limits": [
+          {
+            "name": "5h",
+            "window": {
+              "rolling_hours": 5
+            },
+            "amount": 500
+          },
+          {
+            "name": "7d",
+            "window": {
+              "rolling_days": 7
+            },
+            "amount": 3000
+          }
+        ],
+        "rpm": 120,
+        "routes": [
+          "default",
+          "cheap"
+        ]
+      },
+      "payg": {
+        "prepaid": true,
+        "routes": [
+          "default",
+          "cheap"
+        ]
+      }
+    },
+    "default_plan": "free",
+    "prices": {
+      "markup_percent": 20
+    }
+  }
+}

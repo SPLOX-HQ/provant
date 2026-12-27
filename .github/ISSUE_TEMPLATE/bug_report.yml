@@ -1,0 +1,43 @@
+name: Bug report
+description: Something provant does that it should not, or does not do that it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please do not report security vulnerabilities here: see SECURITY.md (private vulnerability reporting).
+        Never paste provider keys, admin tokens or secrets.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The release tag, the image tag, or the commit you built from.
+    validations:
+      required: true
+  - type: dropdown
+    id: store
+    attributes:
+      label: Database
+      options: [Postgres, SQLite]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The request (with secrets removed), what provant answered, and what you expected.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: How to reproduce
+      description: The smallest config and requests that show it; the mock upstream (docker-compose.mock.yml) is ideal.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: The relevant log lines (JSON logs; secrets are redacted by provant, check anyway).
+      render: text

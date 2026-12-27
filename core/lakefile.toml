@@ -1,0 +1,49 @@
+name = "provant"
+defaultTargets = ["Forma", "Spec", "Critic", "Impl", "Final", "PriceBooks", "app", "bench"]
+
+[[lean_lib]]
+name = "Forma"
+
+[[lean_lib]]
+name = "Spec"
+
+[[lean_lib]]
+name = "Critic"
+
+[[lean_lib]]
+name = "Impl"
+
+[[lean_lib]]
+name = "Final"
+
+[[lean_lib]]
+name = "PriceBooks"
+
+[[lean_lib]]
+name = "EndpointPolicy"
+
+[[lean_lib]]
+name = "Settle"
+
+[[lean_lib]]
+name = "Limits"
+
+[[lean_lib]]
+name = "Edge"
+
+[[lean_lib]]
+name = "EdgeGlue"
+
+[[lean_exe]]
+name = "app"
+root = "Main"
+
+[[lean_exe]]
+name = "bench"
+root = "Bench"
+
+# The static library of the gateway: Main's glue (Glue) and the C entry points (Export).
+# scripts/build-core.sh adds the two files from corelib/ and builds it.
+[[lean_lib]]
+name = "Provant"
+roots = ["Glue", "Export"]

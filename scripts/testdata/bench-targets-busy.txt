@@ -1,0 +1,20 @@
+goos: linux
+goarch: amd64
+pkg: github.com/SPLOX-HQ/provant/internal/core
+cpu: AMD EPYC 7502P 32-Core Processor
+BenchmarkAdmitLibHandle-12         	    2000	     41873 ns/op
+BenchmarkAdmitLibHandle-12         	    2000	     44120 ns/op
+BenchmarkAdmitLibHandle-12         	    2000	     39960 ns/op
+BenchmarkAdmitLibHandle-12         	    2000	     58210 ns/op
+BenchmarkAdmitLibHandle-12         	    2000	     40502 ns/op
+BenchmarkAdmitLibHandle-12         	    2000	     47731 ns/op
+BenchmarkAdmitLibHandle-12         	    2000	     43005 ns/op
+BenchmarkLedgerStepLibHandle-12    	    2000	     51500 ns/op
+BenchmarkLedgerStepLibHandle-12    	    2000	     47212 ns/op
+BenchmarkLedgerStepLibHandle-12    	    2000	     53980 ns/op
+BenchmarkLedgerStepLibHandle-12    	    2000	     49870 ns/op
+BenchmarkLedgerStepLibHandle-12    	    2000	     52114 ns/op
+BenchmarkLedgerStepLibHandle-12    	    2000	     56021 ns/op
+BenchmarkLedgerStepLibHandle-12    	    2000	     44319 ns/op
+PASS
+ok  	github.com/SPLOX-HQ/provant/internal/core	9.871s

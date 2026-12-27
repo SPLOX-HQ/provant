@@ -1,0 +1,329 @@
+{
+  "listen": "127.0.0.1:0",
+  "secret": "e2e-state-secret",
+  "secrets": {
+    "mock": "MOCK_KEY_FILE",
+    "aws": "MOCK_AWS_FILE"
+  },
+  "virtual_key_route_key": "sk-app-e2e",
+  "cloud": {
+    "mockbed": {
+      "region": "us-west-2"
+    }
+  },
+  "config": {
+    "version": 1,
+    "providers": {
+      "mockoai": {
+        "module": "chat/none/never",
+        "url": "MOCK_URL/v1",
+        "key": "mock"
+      },
+      "mockanth": {
+        "module": "anthropic/anthropic",
+        "url": "MOCK_URL",
+        "key": "mock"
+      },
+      "mockresp": {
+        "module": "responses/openai",
+        "url": "MOCK_URL/v1",
+        "key": "mock"
+      },
+      "mockgem": {
+        "module": "gemini/ai_studio",
+        "url": "MOCK_URL",
+        "key": "mock"
+      },
+      "mockcoh": {
+        "module": "cohere",
+        "url": "MOCK_URL",
+        "key": "mock"
+      },
+      "mockoll": {
+        "module": "ollama",
+        "url": "MOCK_URL",
+        "key": "mock"
+      },
+      "mockbed": {
+        "module": "bedrock_converse",
+        "url": "MOCK_URL",
+        "key": "aws"
+      }
+    },
+    "models": {
+      "big": {
+        "capabilities": {
+          "tools": true,
+          "vision": true,
+          "reasoning": true,
+          "context": 1000000,
+          "max_output": 64000
+        },
+        "efforts": {
+          "low": "low",
+          "medium": "medium",
+          "high": "high"
+        },
+        "price": {
+          "in": 3,
+          "out": 15,
+          "cache_read": 0.3,
+          "cache_write": 3.75
+        }
+      },
+      "small": {
+        "capabilities": {
+          "tools": true,
+          "vision": true,
+          "reasoning": true,
+          "context": 1000000,
+          "max_output": 64000
+        },
+        "efforts": {
+          "low": "low",
+          "medium": "medium",
+          "high": "high"
+        },
+        "price": {
+          "in": 0.1,
+          "out": 0.4,
+          "cache_read": 0.01,
+          "cache_write": 0.1
+        }
+      },
+      "embed": {
+        "capabilities": {
+          "tools": false,
+          "vision": false,
+          "reasoning": false,
+          "context": 8192,
+          "max_output": 0,
+          "embeddings": true
+        },
+        "price": {
+          "in": 0.02,
+          "out": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        }
+      },
+      "plain": {
+        "capabilities": {
+          "tools": true,
+          "vision": false,
+          "reasoning": false,
+          "context": 200000,
+          "max_output": 8192
+        },
+        "efforts": {
+          "none": "none"
+        },
+        "price": {
+          "in": 1,
+          "out": 5,
+          "cache_read": 0.1,
+          "cache_write": 1.25
+        }
+      }
+    },
+    "deployments": [
+      {
+        "model": "big",
+        "provider": "mockanth",
+        "name": "claude-big",
+        "issuer": "anthropic"
+      },
+      {
+        "model": "small",
+        "provider": "mockoai",
+        "name": "gpt-small",
+        "issuer": "openai"
+      },
+      {
+        "model": "small",
+        "provider": "mockoai",
+        "name": "fail-small",
+        "issuer": "openai"
+      },
+      {
+        "model": "small",
+        "provider": "mockresp",
+        "name": "resp-small",
+        "issuer": "openai"
+      },
+      {
+        "model": "embed",
+        "provider": "mockoai",
+        "name": "text-embed",
+        "issuer": "openai"
+      },
+      {
+        "model": "plain",
+        "provider": "mockanth",
+        "name": "claude-plain",
+        "issuer": "anthropic"
+      },
+      {
+        "model": "plain",
+        "provider": "mockgem",
+        "name": "gem-small",
+        "issuer": "google"
+      },
+      {
+        "model": "plain",
+        "provider": "mockcoh",
+        "name": "coh-small",
+        "issuer": "cohere"
+      },
+      {
+        "model": "plain",
+        "provider": "mockoll",
+        "name": "oll-small",
+        "issuer": "meta"
+      },
+      {
+        "model": "plain",
+        "provider": "mockbed",
+        "name": "bed-small",
+        "issuer": "amazon"
+      }
+    ],
+    "routes": {
+      "chat": {
+        "strategy": {
+          "deployment": "mockoai/gpt-small"
+        }
+      },
+      "anthropic": {
+        "strategy": {
+          "deployment": "mockanth/claude-plain"
+        }
+      },
+      "thinking": {
+        "strategy": {
+          "deployment": "mockanth/claude-big"
+        }
+      },
+      "gemini": {
+        "strategy": {
+          "deployment": "mockgem/gem-small"
+        }
+      },
+      "responses": {
+        "strategy": {
+          "deployment": "mockresp/resp-small"
+        }
+      },
+      "cohere": {
+        "strategy": {
+          "deployment": "mockcoh/coh-small"
+        }
+      },
+      "ollama": {
+        "strategy": {
+          "deployment": "mockoll/oll-small"
+        }
+      },
+      "converse": {
+        "strategy": {
+          "deployment": "mockbed/bed-small"
+        }
+      },
+      "chat-then-anth": {
+        "strategy": {
+          "fallback": [
+            {
+              "deployment": "mockoai/gpt-small"
+            },
+            {
+              "deployment": "mockanth/claude-plain"
+            }
+          ]
+        },
+        "on": [
+          "overloaded",
+          "server_error"
+        ]
+      },
+      "anth-then-chat": {
+        "strategy": {
+          "fallback": [
+            {
+              "deployment": "mockanth/claude-plain"
+            },
+            {
+              "deployment": "mockoai/gpt-small"
+            }
+          ]
+        },
+        "on": [
+          "overloaded",
+          "server_error"
+        ]
+      }
+    },
+    "health": {
+      "allowed_fails": 3,
+      "cooldown_seconds": 60
+    },
+    "keys": {
+      "sk-app-e2e": {
+        "routes": [
+          "chat",
+          "anthropic",
+          "thinking",
+          "gemini",
+          "responses",
+          "cohere",
+          "ollama",
+          "converse",
+          "chat-then-anth",
+          "anth-then-chat"
+        ]
+      }
+    }
+  },
+  "billing": {
+    "unit": {
+      "credits": {
+        "num": 1,
+        "den": 100
+      }
+    },
+    "plans": {
+      "free": {
+        "limits": [
+          {
+            "name": "month",
+            "window": "calendar_month",
+            "amount": 100
+          }
+        ]
+      },
+      "pro": {
+        "limits": [
+          {
+            "name": "5h",
+            "window": {
+              "rolling_hours": 5
+            },
+            "amount": 500
+          },
+          {
+            "name": "7d",
+            "window": {
+              "rolling_days": 7
+            },
+            "amount": 5000
+          }
+        ]
+      },
+      "prepaid": {
+        "prepaid": true
+      }
+    },
+    "prices": {
+      "markup_percent": 20
+    }
+  }
+}

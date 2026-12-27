@@ -1,0 +1,30 @@
+name: proofs
+
+# make proofs: Final.correct (the implementation answers what the specification says) and
+# Critic.holds (the specification satisfies the laws of Critic.Laws), built from source, with the
+# axioms they rest on, and the documents naming exactly those laws. It takes too long for every
+# push: it runs every Monday and when started by hand.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  proofs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      PROVANT_NO_SCOPE: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install elan (the Lean toolchain manager)
+        run: |
+          ./scripts/install-elan.sh
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Check the proofs (make proofs)
+        run: make proofs

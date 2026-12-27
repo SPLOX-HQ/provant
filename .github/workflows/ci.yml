@@ -1,0 +1,101 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: build, static checks, tests (SQLite and Postgres), document checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      # GitHub's runners have no user systemd session: the Lean build and the tests run directly.
+      PROVANT_NO_SCOPE: "1"
+      PG_URL: postgres://postgres:ci@127.0.0.1:5432/postgres?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Install elan (the Lean toolchain manager)
+        run: |
+          ./scripts/install-elan.sh
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      # lake's output in the staged copy that scripts/build-core.sh builds, keyed by the sources: an
+      # unchanged core is not compiled again.
+      - name: Cache the core's build
+        uses: actions/cache@v4
+        with:
+          path: core/.lake/provant-src/.lake
+          key: core-${{ runner.os }}-${{ hashFiles('core/lean-toolchain', 'core/**/*.lean', 'core/lakefile.toml', 'corelib/*.lean', 'scripts/build-core.sh') }}
+          restore-keys: core-${{ runner.os }}-
+
+      - name: Build the core (make core)
+        run: make core
+
+      - name: The core's command line tests
+        run: ./scripts/test-core.sh
+
+      - name: Build
+        run: go build ./...
+
+      - name: Install staticcheck and govulncheck
+        run: |
+          go install honnef.co/go/tools/cmd/staticcheck@v0.8.2
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Static checks (gofmt, go vet, go mod tidy, staticcheck)
+        run: STATIC_SKIP_VULN=1 ./scripts/static-checks.sh
+
+      - name: govulncheck
+        run: govulncheck ./...
+
+      - name: go test ./... (SQLite)
+        run: go test -count=1 -timeout 60m ./...
+
+      - name: go test ./... (Postgres)
+        run: PROVANT_TEST_DB="$PG_URL" go test -count=1 -timeout 60m ./...
+
+      - name: Source checks
+        run: |
+          ./scripts/check-glue-copy.sh
+          ./scripts/check-provider-names.sh
+
+      - name: Document checks
+        run: |
+          ./scripts/check-docs.sh
+          ./scripts/check-docs-claims.sh
+          ./scripts/check-laws.sh
+          ./scripts/check-env-table.sh
+          ./scripts/check-md-tables.py README.md CONTRIBUTING.md SECURITY.md docs/*.md core/README.md core/docs/*.md
+
+      - name: The checks fail on broken files (self-checks)
+        run: |
+          ./scripts/check-glue-copy-selfcheck.sh
+          ./scripts/check-docs-selfcheck.sh
+          ./scripts/check-docs-claims-selfcheck.sh
+          ./scripts/check-laws-selfcheck.sh

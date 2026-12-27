@@ -1,0 +1,332 @@
+{
+  "listen": "127.0.0.1:0",
+  "secret": "e2e-state-secret",
+  "secrets": {
+    "mock": "MOCK_KEY_FILE"
+  },
+  "virtual_key_route_key": "sk-app-e2e",
+  "classifiers": {
+    "router": {
+      "url": "MOCK_URL/v1",
+      "key": "mock",
+      "model": "classifier-model",
+      "instructions": "You route a user's message to the best model family.",
+      "descriptions": {
+        "code": "programming",
+        "chat": "small talk"
+      }
+    }
+  },
+  "webhooks": {
+    "url": "HOOK_URL",
+    "secret": "e2e-hook-secret",
+    "usage_recorded": false,
+    "balance_low": 5
+  },
+  "limits": {
+    "stream_idle_timeout_seconds": 1,
+    "stream_max_seconds": 3,
+    "upstream_header_timeout_seconds": 2
+  },
+  "config": {
+    "version": 1,
+    "providers": {
+      "mockoai": {
+        "module": "chat/none/never",
+        "url": "MOCK_URL/v1",
+        "key": "mock"
+      },
+      "mockanth": {
+        "module": "anthropic/anthropic",
+        "url": "MOCK_URL",
+        "key": "mock"
+      },
+      "mockresp": {
+        "module": "responses/openai",
+        "url": "MOCK_URL/v1",
+        "key": "mock"
+      },
+      "mockgem": {
+        "module": "gemini/ai_studio",
+        "url": "MOCK_URL",
+        "key": "mock"
+      },
+      "deadoai": {
+        "module": "chat/none/never",
+        "url": "DEAD_URL/v1",
+        "key": "mock"
+      }
+    },
+    "models": {
+      "big": {
+        "capabilities": {
+          "tools": true,
+          "vision": true,
+          "reasoning": true,
+          "context": 1000000,
+          "max_output": 64000
+        },
+        "efforts": {
+          "low": "low",
+          "medium": "medium",
+          "high": "high"
+        },
+        "price": {
+          "in": 3,
+          "out": 15,
+          "cache_read": 0.3,
+          "cache_write": 3.75
+        }
+      },
+      "small": {
+        "capabilities": {
+          "tools": true,
+          "vision": true,
+          "reasoning": true,
+          "context": 1000000,
+          "max_output": 64000
+        },
+        "efforts": {
+          "low": "low",
+          "medium": "medium",
+          "high": "high"
+        },
+        "price": {
+          "in": 0.1,
+          "out": 0.4,
+          "cache_read": 0.01,
+          "cache_write": 0.1
+        }
+      },
+      "embed": {
+        "capabilities": {
+          "tools": false,
+          "vision": false,
+          "reasoning": false,
+          "context": 8192,
+          "max_output": 0,
+          "embeddings": true
+        },
+        "price": {
+          "in": 0.02,
+          "out": 0,
+          "cache_read": 0,
+          "cache_write": 0
+        }
+      },
+      "half": {
+        "capabilities": {
+          "tools": true,
+          "vision": true,
+          "reasoning": true,
+          "context": 1000000,
+          "max_output": 64000
+        },
+        "efforts": {
+          "low": "low",
+          "medium": "medium",
+          "high": "high"
+        },
+        "price": {
+          "in": 0.1,
+          "out": 0.4,
+          "cache_read": 0.01,
+          "cache_write": 0.1
+        },
+        "bytes_per_token": 2
+      }
+    },
+    "deployments": [
+      {
+        "model": "big",
+        "provider": "mockanth",
+        "name": "claude-big",
+        "issuer": "anthropic"
+      },
+      {
+        "model": "small",
+        "provider": "mockoai",
+        "name": "gpt-small",
+        "issuer": "openai"
+      },
+      {
+        "model": "small",
+        "provider": "mockoai",
+        "name": "fail-small",
+        "issuer": "openai"
+      },
+      {
+        "model": "small",
+        "provider": "mockresp",
+        "name": "resp-small",
+        "issuer": "openai"
+      },
+      {
+        "model": "embed",
+        "provider": "mockoai",
+        "name": "text-embed",
+        "issuer": "openai"
+      },
+      {
+        "model": "small",
+        "provider": "mockgem",
+        "name": "gem-small",
+        "issuer": "google"
+      },
+      {
+        "model": "half",
+        "provider": "mockoai",
+        "name": "gpt-half",
+        "issuer": "openai"
+      },
+      {
+        "model": "small",
+        "provider": "deadoai",
+        "name": "dead-small",
+        "issuer": "openai"
+      },
+      {
+        "model": "small",
+        "provider": "mockoai",
+        "name": "x-first",
+        "issuer": "openai"
+      }
+    ],
+    "routes": {
+      "oai": {
+        "strategy": {
+          "deployment": "mockoai/gpt-small"
+        },
+        "on": [
+          "overloaded"
+        ]
+      },
+      "anth": {
+        "strategy": {
+          "deployment": "mockanth/claude-big"
+        },
+        "on": [
+          "overloaded"
+        ]
+      },
+      "gem": {
+        "strategy": {
+          "deployment": "mockgem/gem-small"
+        },
+        "on": [
+          "overloaded"
+        ]
+      },
+      "resp": {
+        "strategy": {
+          "deployment": "mockresp/resp-small"
+        },
+        "on": [
+          "overloaded"
+        ]
+      },
+      "half": {
+        "strategy": {
+          "deployment": "mockoai/gpt-half"
+        },
+        "on": [
+          "overloaded"
+        ]
+      },
+      "failing": {
+        "strategy": {
+          "deployment": "mockoai/fail-small"
+        },
+        "on": [
+          "overloaded"
+        ]
+      },
+      "dead": {
+        "strategy": {
+          "deployment": "deadoai/dead-small"
+        },
+        "on": [
+          "overloaded"
+        ]
+      },
+      "fb": {
+        "strategy": {
+          "fallback": [
+            {
+              "deployment": "mockoai/x-first"
+            },
+            {
+              "deployment": "mockoai/gpt-small"
+            }
+          ]
+        },
+        "on": [
+          "overloaded",
+          "server_error",
+          "timeout"
+        ]
+      }
+    },
+    "health": {
+      "allowed_fails": 3,
+      "cooldown_seconds": 60
+    },
+    "keys": {
+      "sk-app-e2e": {
+        "routes": [
+          "oai",
+          "anth",
+          "gem",
+          "resp",
+          "half",
+          "failing",
+          "dead",
+          "fb"
+        ]
+      }
+    }
+  },
+  "billing": {
+    "unit": {
+      "credits": {
+        "num": 1,
+        "den": 100
+      }
+    },
+    "plans": {
+      "free": {
+        "limits": [
+          {
+            "name": "month",
+            "window": "calendar_month",
+            "amount": 100
+          }
+        ]
+      },
+      "pro": {
+        "limits": [
+          {
+            "name": "5h",
+            "window": {
+              "rolling_hours": 5
+            },
+            "amount": 500
+          },
+          {
+            "name": "7d",
+            "window": {
+              "rolling_days": 7
+            },
+            "amount": 5000
+          }
+        ]
+      },
+      "prepaid": {
+        "prepaid": true
+      }
+    },
+    "prices": {
+      "markup_percent": 20
+    }
+  }
+}

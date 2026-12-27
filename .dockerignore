@@ -1,0 +1,15 @@
+.git
+.env
+secrets
+tmp
+*.db
+*.db-*
+provant.json
+smoke-results
+dist
+backups
+core/.lake
+core/lib
+core/app
+core/Glue.lean
+core/Export.lean

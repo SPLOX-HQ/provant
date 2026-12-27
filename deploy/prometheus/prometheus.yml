@@ -1,0 +1,15 @@
+# An example scrape config for provant. Either scrape the gateway's own listener with a token of
+# the metrics scope (PROVANT_METRICS_TOKEN, or an admin_tokens entry with scopes ["metrics"]), or
+# scrape PROVANT_METRICS_LISTEN (a private address, no token).
+global:
+  scrape_interval: 15s
+rule_files:
+  - alerts.yml
+scrape_configs:
+  - job_name: provant
+    metrics_path: /metrics
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/provant-metrics.token
+    static_configs:
+      - targets: ["provant:8096"]
